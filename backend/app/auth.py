@@ -199,17 +199,37 @@ async def impersonate(request: Request):
         raise HTTPException(status_code=403, detail="Loco team cannot impersonate admins")
 
     from app.supabase_client import supabase
-    
+
+    target_email = target_email.lower()
+
+    # --- VALIDATE TARGET IS A REAL USER ---
+    is_known_user = target_email in settings.admin_email_list
+    if not is_known_user:
+        try:
+            res = supabase.table("loco_users").select("email").eq("email", target_email).execute()
+            is_known_user = bool(res.data)
+        except Exception as e:
+            logger.error(f"Failed to check loco_users during impersonation for {target_email}: {e}")
+
+    allowed_row = None
+    if not is_known_user:
+        try:
+            res = supabase.table("allowed_instructors").select("email, alias_email").eq("email", target_email).execute()
+            if res.data:
+                is_known_user = True
+                allowed_row = res.data[0]
+        except Exception as e:
+            logger.error(f"Failed to check allowed_instructors during impersonation for {target_email}: {e}")
+
+    if not is_known_user:
+        raise HTTPException(status_code=404, detail="No instructor found with that email")
+
     # --- ALIAS RESOLUTION FOR IMPERSONATION ---
-    try:
-        res = supabase.table("allowed_instructors").select("email, alias_email").eq("email", target_email.lower()).execute()
-        if res.data:
-            alias = res.data[0].get("alias_email")
-            if alias:
-                target_email = alias.strip().lower()
-    except Exception as e:
-        logger.error(f"Failed to check alias during impersonation for {target_email}: {e}")
-    
+    if allowed_row:
+        alias = allowed_row.get("alias_email")
+        if alias:
+            target_email = alias.strip().lower()
+
     real_name = target_email.split("@")[0] 
     try:
         res = supabase.table("classes").select("instructor_name").eq("instructor_email", target_email.lower()).limit(1).execute()
