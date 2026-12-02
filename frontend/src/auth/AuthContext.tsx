@@ -10,7 +10,7 @@ interface AuthContextType {
     login: () => void;
     logout: () => void;
     refetch: () => void;
-    startImpersonating: (email: string) => void;
+    startImpersonating: (email: string) => Promise<boolean>;
     stopImpersonating: () => void;
 }
 
@@ -22,7 +22,7 @@ const AuthContext = createContext<AuthContextType>({
     login: () => { },
     logout: () => { },
     refetch: () => { },
-    startImpersonating: () => { },
+    startImpersonating: async () => false,
     stopImpersonating: () => { },
 });
 
@@ -66,8 +66,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setImpersonating(email);
             // Re-fetch user — now the session cookie is for the impersonated user
             await fetchUser();
+            return true;
         } catch (err) {
             console.error('Impersonation failed:', err);
+            return false;
         }
     }, [fetchUser]);
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 
@@ -12,6 +12,7 @@ const ImpersonateRoute: React.FC = () => {
     const { isAdmin, startImpersonating } = useAuth();
     const navigate = useNavigate();
     const triggered = useRef(false);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         if (triggered.current) return;
@@ -23,10 +24,25 @@ const ImpersonateRoute: React.FC = () => {
         }
 
         (async () => {
-            await startImpersonating(email);
-            navigate('/instructor/dashboard', { replace: true });
+            const ok = await startImpersonating(email);
+            if (ok) {
+                navigate('/instructor/dashboard', { replace: true });
+            } else {
+                setError(`Could not switch to ${email} — no instructor found with that email.`);
+            }
         })();
     }, [email, isAdmin, startImpersonating, navigate]);
+
+    if (error) {
+        return (
+            <div className="loading-container" style={{ minHeight: '100vh' }}>
+                <span style={{ color: 'var(--text-muted)' }}>{error}</span>
+                <button className="btn btn-secondary" onClick={() => navigate('/admin', { replace: true })}>
+                    Back to Admin
+                </button>
+            </div>
+        );
+    }
 
     return (
         <div className="loading-container" style={{ minHeight: '100vh' }}>
